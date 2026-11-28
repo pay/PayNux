@@ -744,6 +744,10 @@ public class MainActivity extends Activity {
                 + android.os.Build.VERSION.RELEASE + "\u001b[0m"
                 + " \u001b[90m\u00B7 v" + ver + "\u001b[0m\n");
         appendOutput("  \u001b[38;2;161;161;170mPayNux \u00B7 Linux On Your Pocket\u001b[0m\n");
+        // petunjuk sekali saja, sampai paynux-setup pernah dijalankan
+        if (!new File(new File(getFilesDir(), "home"), ".paynux-setup.log").exists()) {
+            appendOutput("  \u001b[90mTip: \u001b[38;2;255;138;31mpaynux-setup agent\u001b[90m or \u001b[38;2;255;138;31mandroid\u001b[90m sets up Node, JDK, SDK\u001b[0m\n");
+        }
     }
 
     private volatile boolean actionModeActive = false;
@@ -5608,6 +5612,7 @@ public class MainActivity extends Activity {
             writeText(host, HOSTNAME_SH);
             host.setExecutable(true, false);
             BridgeScripts.write(ubuntuDir);   // paynux-notify / -install / -open, xdg-open
+            ProfileScripts.write(ubuntuDir);  // paynux-setup base|agent|android
         } catch (Exception e) {
             bootLog("[!] writeTerminalTools: " + e + "\n");
         }
