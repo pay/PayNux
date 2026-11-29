@@ -1,0 +1,30 @@
+name: Paynux Signing Audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect release keystore
+        env:
+          PAYNUX_KEYSTORE_BASE64: ${{ secrets.PAYNUX_KEYSTORE_BASE64 }}
+          PAYNUX_KEYSTORE_PASSWORD: ${{ secrets.PAYNUX_KEYSTORE_PASSWORD }}
+          PAYNUX_KEY_ALIAS: ${{ secrets.PAYNUX_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          : "${PAYNUX_KEYSTORE_BASE64:?Missing keystore secret}"
+          : "${PAYNUX_KEYSTORE_PASSWORD:?Missing password secret}"
+          : "${PAYNUX_KEY_ALIAS:?Missing alias secret}"
+          KEYSTORE="$RUNNER_TEMP/paynux-audit.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$PAYNUX_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          keytool -list -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$PAYNUX_KEYSTORE_PASSWORD" \
+            -alias "$PAYNUX_KEY_ALIAS" \
+            | grep -E 'Alias name:|Entry type:|SHA256:'
