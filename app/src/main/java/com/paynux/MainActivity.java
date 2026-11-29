@@ -515,6 +515,24 @@ public class MainActivity extends Activity {
         android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
     }
 
+    /** OSC 52 dari terminal (mis. tmux/vim): isi clipboard Android, dengan toast sebagai tanda. */
+    private static void clipboardFromTerminal(final String text) {
+        if (text == null || text.isEmpty() || appCtx == null) return;
+        if (!appCtx.getSharedPreferences("paynux_ui", Context.MODE_PRIVATE).getBoolean("osc52", true)) return;
+        uiPost(() -> {
+            Context c = appCtx;
+            if (c == null) return;
+            try {
+                android.content.ClipboardManager cm =
+                        (android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm == null) return;
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("PayNux terminal", text));
+                android.widget.Toast.makeText(c, "Copied from terminal (" + text.length() + " chars)",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) { }
+        });
+    }
+
     private void reportPreviousExit() {
         if (android.os.Build.VERSION.SDK_INT < 30) return;
         pruneExitLog();
@@ -1949,7 +1967,7 @@ public class MainActivity extends Activity {
 
     /**
      * Baris tombol toolbar. Dibaca dari ~/.paynux-keys (format ala Termux):
-     *   extra-keys = [[ESC,TAB,HOME,UP,END,PGUP],[CTRL,ALT,LEFT,DOWN,RIGHT,PGDN],[/,-,|,~,_,$],[=,+,*,&,<,>]]
+     *   extra-keys = [[ESC,TAB,HOME,UP,END,PGUP],[CTRL,ALT,LEFT,DOWN,RIGHT,PGDN],[/,-,|,~,_,$],[=,+,*,&,<,>],[NL,^C,^D,^Z,^L,^R]]
      * Bila file tidak ada / tidak valid -> default 2x7.
      */
     private java.util.List<java.util.List<String>> loadToolbarRows() {
@@ -1958,6 +1976,9 @@ public class MainActivity extends Activity {
         def.add(java.util.Arrays.asList("CTRL", "ALT", "LEFT", "DOWN", "RIGHT", "PGDN"));
         def.add(java.util.Arrays.asList("/", "-", "|", "~", "_", "$"));
         def.add(java.util.Arrays.asList("=", "+", "*", "&", "<", ">"));
+        // default v2 (4 baris): bila file masih persis itu -> migrasi ke default baru
+        java.util.List<java.util.List<String>> v2Def = new java.util.ArrayList<>(def);
+        def.add(java.util.Arrays.asList("NL", "^C", "^D", "^Z", "^L", "^R"));
         // default lama (2x7): bila file masih persis default lama -> migrasi ke yang baru
         java.util.List<java.util.List<String>> oldDef = new java.util.ArrayList<>();
         oldDef.add(java.util.Arrays.asList("ESC", "/", "-", "HOME", "UP", "END", "SESS"));
@@ -1968,7 +1989,7 @@ public class MainActivity extends Activity {
             String txt = readText(f);
             java.util.List<java.util.List<String>> rows = ToolbarConfig.parse(txt);
             if (rows != null && !rows.isEmpty()) {
-                if (rows.equals(oldDef)) { writeDefaultToolbarConfig(f); return def; }
+                if (rows.equals(oldDef) || rows.equals(v2Def)) { writeDefaultToolbarConfig(f); return def; }
                 return rows;
             }
         } catch (Throwable ignored) { }
@@ -1985,7 +2006,7 @@ public class MainActivity extends Activity {
                     + "# Keys: ESC TAB CTRL ALT HOME END PGUP PGDN UP DOWN LEFT RIGHT\n"
                     + "#       SESS (session panel) KEYBOARD (\u2328) SPACE ENTER BACKSPACE\n"
                     + "# Any other key is sent as-is (up to 3 letters are shown).\n"
-                    + "extra-keys = [[ESC,TAB,HOME,UP,END,PGUP],[CTRL,ALT,LEFT,DOWN,RIGHT,PGDN],[/,-,|,~,_,$],[=,+,*,&,<,>]]\n");
+                    + "extra-keys = [[ESC,TAB,HOME,UP,END,PGUP],[CTRL,ALT,LEFT,DOWN,RIGHT,PGDN],[/,-,|,~,_,$],[=,+,*,&,<,>],[NL,^C,^D,^Z,^L,^R]]\n");
         } catch (Throwable ignored) { }
     }
 
@@ -2017,6 +2038,12 @@ public class MainActivity extends Activity {
             case "SPACE": addToolbarKey(row, "SPC", " ", null); return;
             case "ENTER": addToolbarKey(row, "ENTER", "\r", null); return;
             case "BACKSPACE": case "BS": addToolbarKey(row, "DEL", "\u007f", null); return;
+            case "NL":    addToolbarKey(row, "NL", "\u001b\r", null); return;   // Alt+Enter: baris baru di CLI agent
+            case "^C":    addToolbarKey(row, "^C", "\u0003", null); return;
+            case "^D":    addToolbarKey(row, "^D", "\u0004", null); return;
+            case "^Z":    addToolbarKey(row, "^Z", "\u001a", null); return;
+            case "^L":    addToolbarKey(row, "^L", "\u000c", null); return;
+            case "^R":    addToolbarKey(row, "^R", "\u0012", null); return;
             case "SESS": case "SESSION":
                 addToolbarKey(row, "SESS", "", () -> shellWrite("\u001b[5~")); return;
             case "KEYBOARD": case "KBD":
@@ -2978,6 +3005,9 @@ public class MainActivity extends Activity {
                 sc.busy = busy;
                 keepKick();
             }
+            @Override public void onClipboard(String text) {
+                clipboardFromTerminal(text);
+            }
         });
         return sc;
     }
@@ -3236,7 +3266,7 @@ public class MainActivity extends Activity {
             TerminalEmulator.Line ln = sc.emu.getScreenLine(r);
             if (ln == null) return "";
             StringBuilder sb = new StringBuilder();
-            for (char ch : ln.text) sb.append(ch == 0 ? ' ' : ch);
+            for (char ch : ln.text) if (ch != 0) sb.append(ch);
             String t = sb.toString().trim();
             return t.length() > 32 ? t.substring(0, 32) : t;
         } catch (Throwable t) {
@@ -3865,7 +3895,11 @@ public class MainActivity extends Activity {
         switch (keyCode) {
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                sendEnter();
+                if (event.isShiftPressed() || event.isAltPressed()) {
+                    shellWrite("\u001b\r");   // baris baru tanpa mengirim (Claude Code, Codex, dst.)
+                } else {
+                    sendEnter();
+                }
                 return true;
             case KeyEvent.KEYCODE_DEL:
                 shellWrite("\u007f");

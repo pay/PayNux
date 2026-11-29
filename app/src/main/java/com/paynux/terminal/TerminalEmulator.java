@@ -1,6 +1,7 @@
 package com.paynux.terminal;
 
 import java.nio.ByteBuffer;
+import java.text.Normalizer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
@@ -56,13 +57,39 @@ public final class TerminalEmulator {
             text = t; fg = f; bg = b; attrs = a;
         }
 
-        void clear(int from, int to) {
-            for (int i = from; i <= to && i < text.length; i++) {
-                text[i] = ' ';
-                fg[i] = DEFAULT_COLOR;
-                bg[i] = DEFAULT_COLOR;
-                attrs[i] = 0;
+        /** Sel i adalah lanjutan karakter lebar: 0, U+FE0F, atau separuh surrogate kedua. */
+        boolean isContinuation(int i) {
+            char c = text[i];
+            if (c == 0 || c == 0xFE0F) return true;
+            return i > 0 && Character.isLowSurrogate(c) && Character.isHighSurrogate(text[i - 1]);
+        }
+
+        /** Sebelum menimpa sel col: jangan tinggalkan separuh karakter lebar. */
+        private void resetCell(int i) {
+            if (i < 0 || i >= text.length) return;
+            text[i] = ' ';
+            fg[i] = DEFAULT_COLOR;
+            bg[i] = DEFAULT_COLOR;
+            attrs[i] = 0;
+        }
+
+        void breakWide(int col) {
+            if (col < 0 || col >= text.length) return;
+            if (isContinuation(col)) {
+                resetCell(col);
+                if (col > 0) resetCell(col - 1);
+            } else if (col + 1 < text.length && isContinuation(col + 1)) {
+                resetCell(col + 1);
             }
+        }
+
+        void clear(int from, int to) {
+            if (from < 0) from = 0;
+            if (to >= text.length) to = text.length - 1;
+            if (from > to) return;
+            if (from > 0 && isContinuation(from)) resetCell(from - 1);
+            if (to + 1 < text.length && isContinuation(to + 1)) resetCell(to + 1);
+            for (int i = from; i <= to; i++) resetCell(i);
         }
 
         void copyFrom(Line o) {
@@ -86,6 +113,8 @@ public final class TerminalEmulator {
         void onCommandDone(int exit, long seconds, String cmd);
         /** Shell mulai (true) / selesai (false) menjalankan perintah; dasar wakelock otomatis. */
         void onBusy(boolean busy);
+        /** Program menyalin teks ke clipboard lewat OSC 52 (permintaan baca "?" tidak didukung). */
+        void onClipboard(String text);
     }
 
     private volatile CommandListener commandListener;
@@ -227,9 +256,14 @@ public final class TerminalEmulator {
             char[] t = screen[r].text;
             int end = t.length;
             while (end > 0 && (t[end - 1] == ' ' || t[end - 1] == 0)) end--;
-            sb.append(t, 0, end).append('\n');
+            appendPlain(sb, t, end);
+            sb.append('\n');
         }
         return sb.toString();
+    }
+
+    private static void appendPlain(StringBuilder sb, char[] t, int end) {
+        for (int i = 0; i < end; i++) if (t[i] != 0) sb.append(t[i]);
     }
 
     public String getScrollbackPlainText() {
@@ -237,7 +271,8 @@ public final class TerminalEmulator {
         for (Line l : scrollback) {
             int end = l.text.length;
             while (end > 0 && (l.text[end - 1] == ' ' || l.text[end - 1] == 0)) end--;
-            sb.append(l.text, 0, end).append('\n');
+            appendPlain(sb, l.text, end);
+            sb.append('\n');
         }
         return sb.toString();
     }
@@ -311,7 +346,7 @@ public final class TerminalEmulator {
                 case ST_OSC:
                     if (c == 0x07) { finishOsc(); state = ST_GROUND; }
                     else if (c == 0x1b) { state = ST_ESC; strKind = 2; } // expect '\\' terminator
-                    else if (osc.length() < 4096) osc.append(c);   // cap: an unterminated OSC must not grow forever
+                    else if (osc.length() < oscLimit()) osc.append(c);   // cap: an unterminated OSC must not grow forever
                     break;
                 case ST_STR:
                     if (c == 0x1b) { state = ST_ESC; strKind = 3; }
@@ -327,7 +362,10 @@ public final class TerminalEmulator {
         flushDirty();
     }
 
+    private char pendingHigh;   // separuh pertama pasangan surrogate yang menunggu pasangannya
+
     private void handleGround(char c) {
+        if (pendingHigh != 0 && !Character.isLowSurrogate(c)) pendingHigh = 0;   // high yatim dibuang
         switch (c) {
             case '\n': case 0x0b: case 0x0c: lineFeed(); break;
             case '\r': curCol = 0; wrapPending = false; break;
@@ -338,7 +376,16 @@ public final class TerminalEmulator {
             case 0x9b: state = ST_CSI; beginCsi(); break;
             default:
                 if (c < 0x20 || c == 0x7f) break; // ignore other controls
-                putChar(c);
+                if (Character.isHighSurrogate(c)) { pendingHigh = c; break; }
+                if (Character.isLowSurrogate(c)) {
+                    if (pendingHigh != 0) {
+                        int cp = Character.toCodePoint(pendingHigh, c);
+                        pendingHigh = 0;
+                        putCodePoint(cp);
+                    }
+                    break;
+                }
+                putCodePoint(c);
         }
     }
 
@@ -390,8 +437,55 @@ public final class TerminalEmulator {
         } else if (s.startsWith("777;paynux-busy;")) {
             CommandListener cl = commandListener;
             if (cl != null) cl.onBusy(s.endsWith(";1"));
+        } else if (s.startsWith("52;")) {
+            handleOsc52(s);
         }
         osc.setLength(0);
+    }
+
+    /** OSC 52 membawa data base64 yang bisa besar; OSC lain tetap dibatasi 4096. */
+    private int oscLimit() {
+        return (osc.length() >= 3 && osc.charAt(0) == '5' && osc.charAt(1) == '2' && osc.charAt(2) == ';')
+                ? 140000 : 4096;
+    }
+
+    /** ESC ] 52 ; Pc ; base64 : salin ke clipboard. Hanya menulis, tidak pernah membaca. */
+    private void handleOsc52(String s) {
+        int p = s.indexOf(';', 3);
+        if (p < 0) return;
+        String data = s.substring(p + 1);
+        if (data.isEmpty() || data.equals("?")) return;
+        byte[] raw = b64decode(data);
+        if (raw == null || raw.length == 0 || raw.length > 65536) return;
+        CommandListener cl = commandListener;
+        if (cl != null) cl.onClipboard(new String(raw, StandardCharsets.UTF_8));
+    }
+
+    private static final int[] B64 = new int[256];
+    static {
+        java.util.Arrays.fill(B64, -1);
+        String a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = 0; i < a.length(); i++) B64[a.charAt(i)] = i;
+        B64['-'] = 62;   // varian URL-safe
+        B64['_'] = 63;
+    }
+
+    /** Dekoder base64 longgar: lewati spasi, abaikan padding, null bila ada karakter asing. */
+    static byte[] b64decode(String s) {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream(s.length() * 3 / 4 + 3);
+        int acc = 0, bits = 0;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '=' || c == '\n' || c == '\r' || c == ' ' || c == '\t') continue;
+            if (c >= 256 || B64[c] < 0) return null;
+            acc = (acc << 6) | B64[c];
+            bits += 6;
+            if (bits >= 8) {
+                bits -= 8;
+                out.write((acc >> bits) & 0xff);
+            }
+        }
+        return out.toByteArray();
     }
 
     private void beginCsi() {
@@ -656,13 +750,25 @@ public final class TerminalEmulator {
         return 0xffffff;
     }
 
-    private void putChar(char c) {
+    private void putCodePoint(int cp) {
+        int w = cpWidth(cp);
+        if (w == 0) { zeroWidth(cp); return; }
+        if (cp >= 0x10000) putCell(Character.highSurrogate(cp), 2, Character.lowSurrogate(cp));
+        else putCell((char) cp, w, (char) 0);
+    }
+
+    /**
+     * Tulis satu karakter ke sel kursor. Karakter lebar (w == 2) memakai dua sel:
+     * sel kedua berisi 0 (BMP), separuh surrogate kedua (emoji dll.), atau U+FE0F.
+     * Renderer melewati 0 dan menempelkan sisanya, jadi tiap sel = paling banyak 1 char.
+     */
+    private void putCell(char c, int w, char second) {
+        if (w == 2 && cols < 2) { w = 1; if (Character.isHighSurrogate(c)) c = '?'; }
         if (wrapPending && autowrap) {
             wrapPending = false;
             curCol = 0;
             lineFeed();
         }
-        int w = charWidth(c);
         if (curCol + w > cols) {
             if (autowrap) { curCol = 0; lineFeed(); }
             else curCol = Math.max(0, cols - w);
@@ -676,12 +782,14 @@ public final class TerminalEmulator {
         }
         if (curCol < 0) curCol = 0;
         if (curCol >= cols) curCol = cols - 1;
+        l.breakWide(curCol);
+        if (w == 2 && curCol + 1 < cols) l.breakWide(curCol + 1);
         l.text[curCol] = c;
         l.fg[curCol] = curFg;
         l.bg[curCol] = curBg;
         l.attrs[curCol] = curAttrs;
         if (w == 2 && curCol + 1 < cols) {
-            l.text[curCol + 1] = 0; // zero-width marker for the wide char's 2nd cell
+            l.text[curCol + 1] = second;
             l.fg[curCol + 1] = curFg;
             l.bg[curCol + 1] = curBg;
             l.attrs[curCol + 1] = curAttrs;
@@ -691,15 +799,104 @@ public final class TerminalEmulator {
         markScreen();
     }
 
-    static int charWidth(char c) {
+    /** Sel terakhir yang berisi karakter sebelum kursor, atau -1. */
+    private int prevCell() {
+        int p = wrapPending ? curCol : curCol - 1;
+        return (p < 0 || p >= cols) ? -1 : p;
+    }
+
+    /** Karakter lebar nol: tanda gabung dicoba digabung ke huruf sebelumnya, sisanya diabaikan. */
+    private void zeroWidth(int cp) {
+        if (cp >= 0xFE00 && cp <= 0xFE0F) {            // variation selector
+            if (cp == 0xFE0F) widenPrev();
+            return;
+        }
+        int t = Character.getType(cp);
+        if ((t == Character.NON_SPACING_MARK || t == Character.ENCLOSING_MARK) && cp < 0x10000) {
+            composePrev((char) cp);
+        }
+        // ZWJ, ZWSP, penentu warna kulit, dsb.: diabaikan
+    }
+
+    /** Gabung huruf + tanda (e + U+0301 -> e-aksen) bila ada bentuk NFC; kalau tidak, pakai selnya sendiri. */
+    private void composePrev(char mark) {
+        int p = prevCell();
+        if (p >= 0 && curRow >= 0 && curRow < screen.length) {
+            Line l = screen[curRow];
+            if (l.text.length == cols) {
+                char base = l.text[p];
+                if (base != 0 && base != 0xFE0F && !Character.isSurrogate(base)) {
+                    String n = Normalizer.normalize(new String(new char[]{base, mark}), Normalizer.Form.NFC);
+                    if (n.length() == 1) {
+                        l.text[p] = n.charAt(0);
+                        markScreen();
+                        return;
+                    }
+                }
+            }
+        }
+        putCell(mark, 1, (char) 0);
+    }
+
+    /** U+FE0F setelah simbol sempit (mis. hati, peringatan): jadikan lebar 2 seperti emoji. */
+    private void widenPrev() {
+        if (wrapPending || curCol < 1 || curCol >= cols || curRow < 0 || curRow >= screen.length) return;
+        Line l = screen[curRow];
+        if (l.text.length != cols) return;
+        int p = curCol - 1;
+        char base = l.text[p];
+        if (base < 0x203C || base > 0x3299 || Character.isSurrogate(base) || cpWidth(base) != 1) return;
+        l.breakWide(curCol);
+        l.text[curCol] = (char) 0xFE0F;
+        l.fg[curCol] = l.fg[p];
+        l.bg[curCol] = l.bg[p];
+        l.attrs[curCol] = l.attrs[p];
+        curCol++;
+        if (curCol >= cols) { curCol = cols - 1; wrapPending = true; }
+        markScreen();
+    }
+
+    /** Lebar kolom: 0 (gabung/format), 1, atau 2 (CJK, emoji). */
+    static int cpWidth(int cp) {
+        if (cp < 0x300) return 1;                                 // jalur cepat: Latin
+        if (cp >= 0x1F3FB && cp <= 0x1F3FF) return 0;             // penentu warna kulit
+        int t = Character.getType(cp);
+        if (t == Character.NON_SPACING_MARK || t == Character.ENCLOSING_MARK
+                || t == Character.FORMAT) return 0;
+        if (cp >= 0x10000) return 2;                              // emoji, CJK tambahan, dst.
+        return isWide(cp) ? 2 : 1;
+    }
+
+    /** BMP dengan Emoji_Presentation: pasangan [awal, akhir]. */
+    private static final int[] EMOJI_WIDE = {
+        0x231A, 0x231B, 0x23E9, 0x23EC, 0x23F0, 0x23F0, 0x23F3, 0x23F3, 0x25FD, 0x25FE,
+        0x2614, 0x2615, 0x2648, 0x2653, 0x267F, 0x267F, 0x2693, 0x2693, 0x26A1, 0x26A1,
+        0x26AA, 0x26AB, 0x26BD, 0x26BE, 0x26C4, 0x26C5, 0x26CE, 0x26CE, 0x26D4, 0x26D4,
+        0x26EA, 0x26EA, 0x26F2, 0x26F3, 0x26F5, 0x26F5, 0x26FA, 0x26FA, 0x26FD, 0x26FD,
+        0x2705, 0x2705, 0x270A, 0x270B, 0x2728, 0x2728, 0x274C, 0x274C, 0x274E, 0x274E,
+        0x2753, 0x2755, 0x2757, 0x2757, 0x2795, 0x2797, 0x27B0, 0x27B0, 0x27BF, 0x27BF,
+        0x2B1B, 0x2B1C, 0x2B50, 0x2B50, 0x2B55, 0x2B55
+    };
+
+    private static boolean isWide(int c) {
         if (c >= 0x1100 && (c <= 0x115f
                 || (c >= 0x2e80 && c <= 0xa4cf && c != 0x303f)
                 || (c >= 0xac00 && c <= 0xd7a3)
                 || (c >= 0xf900 && c <= 0xfaff)
                 || (c >= 0xfe30 && c <= 0xfe6f)
                 || (c >= 0xff00 && c <= 0xff60)
-                || (c >= 0xffe0 && c <= 0xffe6))) return 2;
-        return 1;
+                || (c >= 0xffe0 && c <= 0xffe6))) return true;
+        if (c >= 0x231A && c <= 0x2B55) {
+            for (int i = 0; i < EMOJI_WIDE.length; i += 2) {
+                if (c >= EMOJI_WIDE[i] && c <= EMOJI_WIDE[i + 1]) return true;
+            }
+        }
+        return false;
+    }
+
+    /** Dipertahankan untuk kode lama. */
+    static int charWidth(char c) {
+        return cpWidth(c) == 2 ? 2 : 1;
     }
 
     private void tabForward() {
