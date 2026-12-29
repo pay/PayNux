@@ -1,8 +1,13 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:fontFamily">monospace</item>
+        <!-- UI memakai sans; terminal/log mengatur monospace sendiri. -->
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">#0B0B0D</item>
+        <item name="android:colorAccent">#FF8A1F</item>
+        <item name="android:textColorPrimary">#ECECEE</item>
+        <item name="android:textColorSecondary">#B4B4BC</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#141416</item>
-        <item name="android:navigationBarColor">#0A0A0C</item>
+        <item name="android:statusBarColor">#151519</item>
+        <item name="android:navigationBarColor">#0B0B0D</item>
     </style>
 </resources>

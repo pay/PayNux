@@ -1,71 +1,48 @@
-# Gradle cache
+# Gradle and build outputs
 .gradle/
 **/.gradle/
-
-# Build outputs
 build/
 **/build/
 !gradle/wrapper/gradle-wrapper.jar
+*.apk
+*.aab
 
-# Android local configuration
+# Android and IDE local files
 local.properties
-
-# IDE
 .idea/
 *.iml
 .DS_Store
-
-# Generated packages
-*.apk
-*.aab
 
 # Signing keys and secrets
 *.jks
 *.keystore
 keystore.properties
 signing.properties
-local.properties
+.env
+.env.*
 
 # Backups and temporary files
 *.bak
 *.bak-*
+*.bak[0-9]*
+*.orig
+*.pre-*
+*.v2-pre*
 *.tmp
 *.log
+*.diff
+*.patch
 
-# Python cache, if any
+# Python cache
 __pycache__/
 *.py[cod]
 
-# Local debugging evidence
+# Local debugging evidence and work artifacts
 scratch/
 crash-evidence/
 checkpoints/
 *.hprof
-
-# Source and script backups
-*.orig
-*.pre-*
-*.bak[0-9]*
-*.bak
-*.bak-*
-*.v2-pre*
-
-# Source and script backups
-*.orig
-*.pre-*
-*.bak[0-9]*
-*.bak
-*.bak-*
-*.v2-pre*
-
-# Artefak kerja lokal (jangan pernah ikut ter-push)
-# diff patch eksperimen + proposal yang ditolak
-*.diff
-*.patch
-# dump debugging salin/tempel
 paynux-copy-*.txt
 paynux-*-detail*.txt
-# catatan & bukti lokal
-*.hprof
-crash-evidence/
-scratch/
+paynux-log.txt
+paynux-failure.txt

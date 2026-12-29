@@ -1,3 +1,11 @@
+> **Dokumen historis.** File ini adalah brief agen lama untuk PayNux 0.3.7 dan
+> tugas Hermes Agent. Isinya bukan panduan pengguna dan bukan sumber kebenaran
+> untuk versi saat ini. Untuk dokumentasi yang berlaku, baca
+> [`../README.md`](../README.md), [`../docs/README.md`](../docs/README.md), dan
+> [`../CONTRIBUTING.md`](../CONTRIBUTING.md). Bila isi file ini bertentangan
+> dengan kode atau dokumen yang lebih baru, ikuti kode dan dokumen yang lebih
+> baru.
+
 # Prompt agen v2: selesaikan Paynux + Hermes Agent (Termux)
 
 Tempel seluruh isi file ini ke agen yang punya akses shell di Termux.
