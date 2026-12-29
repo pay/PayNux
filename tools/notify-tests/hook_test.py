@@ -66,7 +66,8 @@ check("rc survives a pre-existing 'history -a' (hook runs first)", len(m) == 1 a
 # nothing visible is added by PS0 and no stray text appears when the report is not sent
 o = session([("echo visible", 0.5)], e)
 import re as _re
-clean = _re.sub(rb"\x1b\[\?2004[hl]", b"", o)
+clean = _re.sub(rb"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)", b"", o)
+clean = _re.sub(rb"\x1b\[\?2004[hl]", b"", clean)
 check("PS0 adds no visible text", b"echo visible\r\n\rvisible\r\n" in clean or b"echo visible\r\nvisible\r\n" in clean, repr(clean[-160:]))
 
 # sanitising: ';' and control chars never reach the OSC fields

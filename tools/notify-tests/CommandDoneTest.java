@@ -16,7 +16,11 @@ public final class CommandDoneTest {
 
     static final class Rec implements TerminalEmulator.CommandListener {
         final List<String> got = new ArrayList<String>();
+        final List<Boolean> busy = new ArrayList<Boolean>();
+        final List<String> clipboard = new ArrayList<String>();
         public void onCommandDone(int exit, long seconds, String cmd) { got.add(exit + "|" + seconds + "|" + cmd); }
+        public void onBusy(boolean busy) { this.busy.add(busy); }
+        public void onClipboard(String text) { clipboard.add(text); }
     }
 
     static TerminalEmulator term(Rec r) {
