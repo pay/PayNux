@@ -10,8 +10,9 @@ serta tag release GitHub.
 
 ### Changed
 
-- Header disederhanakan: aksi copy, paste, Enter, clear log, tema, dan About
-  dipindah ke menu overflow; keyboard tetap terlihat.
+- Toolbar atas dipadatkan menjadi satu baris 48dp berisi menu, tab sesi,
+  keyboard, dan overflow; aksi copy, paste, Enter, clear log, tema, dan About
+  dipindah ke menu overflow agar terminal mendapat ruang vertikal lebih besar.
 - Strip garis sesi diganti tab berlabel dengan titik status, nama sesi, tombol
   tutup, dan tombol sesi baru.
 - Palet UI dibuat lebih netral dengan satu aksen oranye; gradasi merah-oranye

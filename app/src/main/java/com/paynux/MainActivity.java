@@ -1029,50 +1029,40 @@ public class MainActivity extends Activity {
         // --------------------------------------------------------
 
         // --------------------------------------------------------
-        // HEADER (56dp): menu, merek + konteks, keyboard, dan overflow.
-        // Aksi log yang jarang dipakai masuk overflow agar header tidak
-        // dipenuhi chip kecil dan aksi destruktif tidak selalu terlihat.
+        // TOOLBAR ATAS (48dp, satu baris): menu, tab sesi, keyboard,
+        // dan overflow. Judul/subjudul tidak ditampilkan di sini agar
+        // tinggi terminal tidak terpotong dua baris header + tab.
         // --------------------------------------------------------
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setBackgroundColor(THEMES[themeIdx][3]);
-        header.setPadding(dp(4), 0, dp(8), 0);
+        header.setPadding(dp(2), 0, dp(6), 0);
 
         android.widget.ImageView menuBtn = headerIcon(R.drawable.ic_menu);
         menuBtn.setColorFilter(Palette.TEXT);
         menuBtn.setContentDescription(getString(R.string.menu));
         menuBtn.setOnClickListener(v -> openDrawer());
-        header.addView(menuBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        header.addView(menuBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
 
-        LinearLayout brand = new LinearLayout(this);
-        brand.setOrientation(LinearLayout.VERTICAL);
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        brand.setPadding(dp(2), 0, dp(8), 0);
-
-        TextView title = new TextView(this);
-        title.setText(R.string.app_name);
-        title.setTextColor(Palette.TEXT);
-        title.setTextSize(17);
-        title.setTypeface(uiTypeface(Typeface.BOLD));
-        title.setIncludeFontPadding(false);
-        title.setSingleLine(true);
-        brand.addView(title);
-
-        TextView subtitle = new TextView(this);
-        subtitle.setText(R.string.app_subtitle);
-        subtitle.setTextColor(Palette.TEXT2);
-        subtitle.setTextSize(12);
-        subtitle.setTypeface(uiTypeface(Typeface.NORMAL));
-        subtitle.setIncludeFontPadding(false);
-        subtitle.setSingleLine(true);
-        LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        subtitleLp.topMargin = dp(2);
-        brand.addView(subtitle, subtitleLp);
-        header.addView(brand, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // Tab sesi berlabel di toolbar yang sama: status, nama, tombol
+        // tutup, dan "+" untuk sesi baru. Daftar tab bisa digeser bila
+        // sesi banyak, tanpa mengambil baris vertikal tambahan.
+        tabsScroll = new android.widget.HorizontalScrollView(this);
+        tabsScroll.setHorizontalScrollBarEnabled(false);
+        tabsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        tabsScroll.setFillViewport(true);
+        tabsScroll.setBackgroundColor(Color.TRANSPARENT);
+        tabsBox = new LinearLayout(this);
+        tabsBox.setOrientation(LinearLayout.HORIZONTAL);
+        tabsBox.setGravity(Gravity.CENTER_VERTICAL);
+        tabsBox.setPadding(dp(4), dp(4), dp(4), dp(4));
+        tabsScroll.addView(tabsBox, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
+                android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
+        header.addView(tabsScroll, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
+        refreshTabs();
 
         header.addView(headerChip(R.drawable.ic_keyboard, Palette.KEY, Palette.ORANGE,
                 getString(R.string.keyboard), v -> toggleKeyboard()), chipLp());
@@ -1086,26 +1076,9 @@ public class MainActivity extends Activity {
         headerLine.setBackgroundColor(THEMES[themeIdx][4]);
 
         root.addView(header, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
         root.addView(headerLine, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 1));
-
-        // Tab sesi berlabel: status, nama, tombol tutup, dan "+" untuk sesi baru.
-        tabsScroll = new android.widget.HorizontalScrollView(this);
-        tabsScroll.setHorizontalScrollBarEnabled(false);
-        tabsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        tabsScroll.setFillViewport(true);
-        tabsScroll.setBackgroundColor(BG);
-        tabsBox = new LinearLayout(this);
-        tabsBox.setOrientation(LinearLayout.HORIZONTAL);
-        tabsBox.setGravity(Gravity.CENTER_VERTICAL);
-        tabsBox.setPadding(dp(8), dp(6), dp(8), dp(6));
-        tabsScroll.addView(tabsBox, new android.widget.FrameLayout.LayoutParams(
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
-        root.addView(tabsScroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
-        refreshTabs();
 
         // Terminal full-bleed: tanpa kartu/bingkai agar ruang teks maksimal.
         android.widget.FrameLayout termBox = new android.widget.FrameLayout(this);
@@ -1750,9 +1723,9 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Target sentuh 44dp untuk aksi header. */
+    /** Target sentuh 40dp untuk aksi toolbar atas yang ringkas. */
     private LinearLayout.LayoutParams chipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(40));
         lp.setMargins(dp(4), 0, 0, 0);
         return lp;
     }
@@ -1764,15 +1737,15 @@ public class MainActivity extends Activity {
         iv.setImageResource(res);
         iv.setColorFilter(tint);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-        iv.setPadding(dp(10), dp(10), dp(10), dp(10));
+        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
         iv.setContentDescription(desc);
         android.graphics.drawable.GradientDrawable n = new android.graphics.drawable.GradientDrawable();
         n.setColor(fill);
-        n.setCornerRadius(dp(12));
+        n.setCornerRadius(dp(10));
         n.setStroke(dp(1), Palette.LINE);
         android.graphics.drawable.GradientDrawable pr = new android.graphics.drawable.GradientDrawable();
         pr.setColor(Palette.KEY_PRESSED);
-        pr.setCornerRadius(dp(12));
+        pr.setCornerRadius(dp(10));
         pr.setStroke(dp(1), Palette.ORANGE);
         android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_pressed}, pr);
@@ -1798,9 +1771,9 @@ public class MainActivity extends Activity {
             empty.setTextSize(13);
             empty.setTypeface(uiTypeface(Typeface.NORMAL));
             empty.setGravity(Gravity.CENTER_VERTICAL);
-            empty.setPadding(dp(12), 0, dp(12), 0);
+            empty.setPadding(dp(10), 0, dp(10), 0);
             tabsBox.addView(empty, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         }
 
         for (final Sess sc : sessions) {
@@ -1808,13 +1781,13 @@ public class MainActivity extends Activity {
             LinearLayout tab = new LinearLayout(this);
             tab.setOrientation(LinearLayout.HORIZONTAL);
             tab.setGravity(Gravity.CENTER_VERTICAL);
-            tab.setPadding(dp(12), 0, dp(4), 0);
+            tab.setPadding(dp(10), 0, dp(2), 0);
             tab.setContentDescription(sessionTitle(sc));
 
             android.graphics.drawable.GradientDrawable bg =
                     new android.graphics.drawable.GradientDrawable();
             bg.setColor(act ? Palette.ACCENT_SOFT : Palette.ROW);
-            bg.setCornerRadius(dp(12));
+            bg.setCornerRadius(dp(10));
             bg.setStroke(dp(1), act ? Palette.ORANGE : Palette.LINE);
             tab.setBackground(bg);
             tab.setOnClickListener(v -> { if (sessions.contains(sc)) activate(sc); });
@@ -1828,7 +1801,7 @@ public class MainActivity extends Activity {
                     : (sc.ready ? Palette.GREEN : Palette.AMBER));
             dot.setBackground(dotBg);
             LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(8), dp(8));
-            dotLp.rightMargin = dp(8);
+            dotLp.rightMargin = dp(7);
             tab.addView(dot, dotLp);
 
             TextView label = new TextView(this);
@@ -1839,7 +1812,7 @@ public class MainActivity extends Activity {
             label.setIncludeFontPadding(false);
             label.setSingleLine(true);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            label.setMaxWidth(dp(128));
+            label.setMaxWidth(dp(112));
             tab.addView(label, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1854,13 +1827,13 @@ public class MainActivity extends Activity {
             close.setContentDescription(getString(
                     R.string.close_session_named, sessionTitle(sc)));
             close.setOnClickListener(v -> confirmCloseSession(sc));
-            LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(dp(32), dp(40));
-            closeLp.leftMargin = dp(4);
+            LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(dp(28), dp(36));
+            closeLp.leftMargin = dp(2);
             tab.addView(close, closeLp);
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
-            lp.setMargins(0, 0, dp(8), 0);
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
+            lp.setMargins(0, 0, dp(6), 0);
             tabsBox.addView(tab, lp);
         }
 
@@ -1875,11 +1848,11 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable plusBg =
                 new android.graphics.drawable.GradientDrawable();
         plusBg.setColor(Palette.ROW);
-        plusBg.setCornerRadius(dp(12));
+        plusBg.setCornerRadius(dp(10));
         plusBg.setStroke(dp(1), Palette.LINE);
         plus.setBackground(plusBg);
         plus.setOnClickListener(v -> newSession());
-        tabsBox.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        tabsBox.addView(plus, new LinearLayout.LayoutParams(dp(36), dp(36)));
     }
 
     private android.widget.ImageView headerIcon(int resId) {
