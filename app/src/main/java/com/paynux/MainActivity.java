@@ -72,7 +72,7 @@ public class MainActivity extends Activity {
     private LinearLayout keyBar;
 
     /** Satu sesi terminal: emulator + shell sendiri. */
-    /** Bar progres merah->oranye. Determinate = isi sesuai fraksi; indeterminate = segmen gradien bergeser. */
+    /** Bar progres oranye. Determinate = isi sesuai fraksi; indeterminate = segmen bergeser. */
     private static final class GradientBar extends View {
         private final android.graphics.Paint track = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
         private final android.graphics.Paint fill = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -119,8 +119,8 @@ public class MainActivity extends Activity {
             left = Math.max(0f, left);
             right = Math.min(w, right);
             if (right - left > 0.5f) {
-                fill.setShader(new android.graphics.LinearGradient(left, 0f, right, 0f,
-                        Palette.RED_FILL, Palette.ORANGE, android.graphics.Shader.TileMode.CLAMP));
+                fill.setShader(null);
+                fill.setColor(Palette.ORANGE);
                 rect.set(left, 0f, right, h);
                 cv.drawRoundRect(rect, r, r, fill);
             }
@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
     private int maxDecorHeightPx = -1; // cadangan deteksi IME (API < 30)
 
     // ---- geometri toolbar (cukup ubah di sini) ----
-    static final int KEY_H_DP    = 38;   // tinggi satu baris toolbar
+    static final int KEY_H_DP    = 44;   // tinggi satu baris toolbar
     static final int SWIPE_UP_DP = 24;   // geser ke atas > ini = aksi kedua
 
     // emulator/session = penunjuk ke sesi AKTIF (dipakai kode lama)
@@ -627,6 +627,11 @@ public class MainActivity extends Activity {
         return monoTypeface;
     }
 
+    /** Font UI non-terminal. Terminal dan log tetap memakai monospace. */
+    private Typeface uiTypeface(int style) {
+        return Typeface.create(Typeface.SANS_SERIF, style);
+    }
+
     /** Perkiraan jumlah kolom sebelum layout selesai diukur. */
     private int approxCols() {
         if (lastCols > 0) return lastCols;
@@ -905,7 +910,7 @@ public class MainActivity extends Activity {
         scrollbackView.setTextSize(fontSizeSp);
         scrollbackView.setTypeface(monoTypeface());
         scrollbackView.setGravity(Gravity.START);
-        scrollbackView.setPadding(16, 8, 16, 0);
+        scrollbackView.setPadding(dp(12), dp(8), dp(12), 0);
         scrollbackView.setTextIsSelectable(true); // SELECT: crash isolation test
         installCopyAllSelectionAction(scrollbackView);
         // Tanpa padding font + tanpa jarak baris tambahan: font fallback untuk
@@ -924,7 +929,7 @@ public class MainActivity extends Activity {
         screenView.setTextSize(fontSizeSp);
         screenView.setTypeface(monoTypeface());
         screenView.setGravity(Gravity.TOP | Gravity.START);
-        screenView.setPadding(dp(10), dp(4), dp(10), dp(4));
+        screenView.setPadding(dp(12), dp(6), dp(12), dp(6));
         screenView.setTextIsSelectable(true); // SELECT: crash isolation test
         installCopyAllSelectionAction(screenView);
         screenView.setIncludeFontPadding(false);
@@ -1014,7 +1019,7 @@ public class MainActivity extends Activity {
         keyBar.setOrientation(LinearLayout.VERTICAL);
         keyBar.setBackgroundColor(BG3);
 
-        keyBar.setPadding(dp(6), dp(6), dp(6), dp(4));
+        keyBar.setPadding(dp(8), dp(6), dp(8), dp(6));
 
         // --- panel extra-keys: tiap 2 baris konfigurasi = 1 halaman (geser) ---
         buildKeyPanel(keyBar);
@@ -1024,11 +1029,10 @@ public class MainActivity extends Activity {
         // --------------------------------------------------------
 
         // --------------------------------------------------------
-        // HEADER (48dp): tombol sidebar, judul, lalu chip aksi yang selalu
-        // terlihat: copy log, paste, hapus log, enter, keyboard. Aksi lain
-        // (sesi baru, tutup sesi, reset, notifikasi, tema, about) ada di sidebar.
+        // HEADER (56dp): menu, merek + konteks, keyboard, dan overflow.
+        // Aksi log yang jarang dipakai masuk overflow agar header tidak
+        // dipenuhi chip kecil dan aksi destruktif tidak selalu terlihat.
         // --------------------------------------------------------
-
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -1037,84 +1041,81 @@ public class MainActivity extends Activity {
 
         android.widget.ImageView menuBtn = headerIcon(R.drawable.ic_menu);
         menuBtn.setColorFilter(Palette.TEXT);
-        menuBtn.setContentDescription("Menu");
+        menuBtn.setContentDescription(getString(R.string.menu));
         menuBtn.setOnClickListener(v -> openDrawer());
-        header.addView(menuBtn, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        header.addView(menuBtn, new LinearLayout.LayoutParams(dp(48), dp(48)));
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        brand.setPadding(dp(2), 0, dp(8), 0);
 
         TextView title = new TextView(this);
-        SpannableString titleText = new SpannableString("> PayNux");
-        titleText.setSpan(new ForegroundColorSpan(Palette.ORANGE), 0, 1,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        titleText.setSpan(new ForegroundColorSpan(Palette.TEXT), 2, 5,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        titleText.setSpan(new ForegroundColorSpan(ACCENT_RED), 5, 8,
-                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        title.setText(titleText);
+        title.setText(R.string.app_name);
+        title.setTextColor(Palette.TEXT);
         title.setTextSize(17);
-        title.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        title.setTypeface(uiTypeface(Typeface.BOLD));
         title.setIncludeFontPadding(false);
         title.setSingleLine(true);
-        header.addView(title, new LinearLayout.LayoutParams(
+        brand.addView(title);
+
+        TextView subtitle = new TextView(this);
+        subtitle.setText(R.string.app_subtitle);
+        subtitle.setTextColor(Palette.TEXT2);
+        subtitle.setTextSize(12);
+        subtitle.setTypeface(uiTypeface(Typeface.NORMAL));
+        subtitle.setIncludeFontPadding(false);
+        subtitle.setSingleLine(true);
+        LinearLayout.LayoutParams subtitleLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT);
+        subtitleLp.topMargin = dp(2);
+        brand.addView(subtitle, subtitleLp);
+        header.addView(brand, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        header.addView(headerChip(R.drawable.ic_copy, Palette.KEY, Palette.TEXT,
-                "Copy all log", v -> copyAllLog()), chipLp());
-        header.addView(headerChip(R.drawable.ic_paste, Palette.KEY, Palette.TEXT,
-                "Paste", v -> pasteFromClipboard()), chipLp());
-        header.addView(headerChip(R.drawable.ic_delete, Palette.CHIP_RED, Palette.RED,
-                "Clear log", v -> clearTerminal()), chipLp());
-        header.addView(headerChip(R.drawable.ic_enter, Palette.KEY, Palette.TEXT,
-                "Enter", v -> sendEnter()), chipLp());
-        header.addView(headerChip(R.drawable.ic_keyboard, Palette.CHIP_ORANGE, Palette.ORANGE,
-                "Keyboard", v -> toggleKeyboard()), chipLp());
+        header.addView(headerChip(R.drawable.ic_keyboard, Palette.KEY, Palette.ORANGE,
+                getString(R.string.keyboard), v -> toggleKeyboard()), chipLp());
+        header.addView(headerChip(R.drawable.ic_more_vert, Palette.KEY, Palette.TEXT,
+                getString(R.string.more_actions), this::showHeaderMenu), chipLp());
         refreshBell();
         getWindow().setStatusBarColor(THEMES[themeIdx][3]);
         getWindow().setNavigationBarColor(THEMES[themeIdx][0]);
 
         View headerLine = new View(this);
-        if (themeIdx == 0) {
-            headerLine.setBackground(new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                    new int[]{Palette.RED_FILL, Palette.ORANGE, Palette.LINE}));
-        } else {
-            headerLine.setBackgroundColor(THEMES[themeIdx][4]);
-        }
+        headerLine.setBackgroundColor(THEMES[themeIdx][4]);
 
         root.addView(header, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(56)));
         root.addView(headerLine, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, themeIdx == 0 ? dp(2) : 1));
+                LinearLayout.LayoutParams.MATCH_PARENT, 1));
 
-        // strip tab sesi: nomor sesi + garis bawah pada tab aktif, "+" = sesi baru
+        // Tab sesi berlabel: status, nama, tombol tutup, dan "+" untuk sesi baru.
         tabsScroll = new android.widget.HorizontalScrollView(this);
         tabsScroll.setHorizontalScrollBarEnabled(false);
         tabsScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         tabsScroll.setFillViewport(true);
-        tabsScroll.setBackgroundColor(THEMES[themeIdx][1]);
+        tabsScroll.setBackgroundColor(BG);
         tabsBox = new LinearLayout(this);
         tabsBox.setOrientation(LinearLayout.HORIZONTAL);
-        tabsBox.setPadding(dp(6), 0, dp(6), 0);
+        tabsBox.setGravity(Gravity.CENTER_VERTICAL);
+        tabsBox.setPadding(dp(8), dp(6), dp(8), dp(6));
         tabsScroll.addView(tabsBox, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         root.addView(tabsScroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(16)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         refreshTabs();
 
-        // terminal di dalam kotak berbingkai tipis (gaya setup.log)
+        // Terminal full-bleed: tanpa kartu/bingkai agar ruang teks maksimal.
         android.widget.FrameLayout termBox = new android.widget.FrameLayout(this);
-        android.graphics.drawable.GradientDrawable termBg = new android.graphics.drawable.GradientDrawable();
-        termBg.setColor(themeIdx == 0 ? Palette.PANEL_IN : THEMES[themeIdx][0]);
-        termBg.setCornerRadius(dp(12));
-        termBg.setStroke(dp(1), themeIdx == 0 ? Palette.EDGE : THEMES[themeIdx][4]);
-        termBox.setBackground(termBg);
-        termBox.setClipToOutline(true);
+        termBox.setBackgroundColor(THEMES[themeIdx][0]);
         termBox.addView(terminalScroll, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT));
         LinearLayout.LayoutParams tblp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
-        tblp.setMargins(dp(6), dp(4), dp(6), dp(4));
+        tblp.setMargins(0, 0, 0, 0);
         root.addView(termBox, tblp);
         root.addView(hiddenInput, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 1));
@@ -1412,10 +1413,10 @@ public class MainActivity extends Activity {
     private View notifRow(org.json.JSONObject o, boolean unread) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setPadding(0, dp(8), 0, dp(8));
+        row.setPadding(0, dp(10), 0, dp(10));
 
         View strip = new View(this);
-        strip.setBackgroundColor(unread ? ACCENT_RED : Color.TRANSPARENT);
+        strip.setBackgroundColor(unread ? Palette.ORANGE : Color.TRANSPARENT);
         row.addView(strip, new LinearLayout.LayoutParams(
                 dp(3), LinearLayout.LayoutParams.MATCH_PARENT));
 
@@ -1435,22 +1436,22 @@ public class MainActivity extends Activity {
         ts.setSpan(new ForegroundColorSpan(dot), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         title.setText(ts);
         title.setTextColor(Palette.TEXT);
-        title.setTextSize(14);
-        title.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        title.setTextSize(15);
+        title.setTypeface(uiTypeface(Typeface.BOLD));
         box.addView(title, wrapLp());
 
         TextView msg = new TextView(this);
         msg.setText(o.optString("m", ""));
         msg.setTextColor(Palette.TEXT2);
-        msg.setTextSize(12);
-        msg.setTypeface(Typeface.create(monoTypeface(), Typeface.NORMAL));
+        msg.setTextSize(13);
+        msg.setTypeface(uiTypeface(Typeface.NORMAL));
         box.addView(msg, wrapLp());
 
         TextView when = new TextView(this);
         when.setText(notifAgo(o.optLong("t", 0)));
         when.setTextColor(Palette.DIM);
-        when.setTextSize(11);
-        when.setTypeface(Typeface.create(monoTypeface(), Typeface.NORMAL));
+        when.setTextSize(12);
+        when.setTypeface(uiTypeface(Typeface.NORMAL));
         box.addView(when, wrapLp());
 
         row.addView(box, new LinearLayout.LayoutParams(
@@ -1477,8 +1478,8 @@ public class MainActivity extends Activity {
             TextView empty = new TextView(this);
             empty.setText("No notifications yet.\nSetup, terminal and update events will appear here.");
             empty.setTextColor(Palette.TEXT2);
-            empty.setTextSize(13);
-            empty.setTypeface(Typeface.create(monoTypeface(), Typeface.NORMAL));
+            empty.setTextSize(14);
+            empty.setTypeface(uiTypeface(Typeface.NORMAL));
             empty.setPadding(0, dp(16), 0, dp(16));
             list.addView(empty, wrapLp());
         }
@@ -1491,7 +1492,7 @@ public class MainActivity extends Activity {
         sv.addView(list);
         new android.app.AlertDialog.Builder(this,
                 android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Notifications")
+                .setTitle(R.string.notifications)
                 .setView(sv)
                 .setPositiveButton("Close", null)
                 .setNeutralButton("Clear all", (d, w) -> {
@@ -1523,12 +1524,25 @@ public class MainActivity extends Activity {
         return (i < 0 || i >= THEMES.length) ? 0 : i;
     }
 
-    private void showThemeMenu(View anchor) {
+    /** Aksi header sekunder; fungsi lama tetap sama, hanya tidak memenuhi header. */
+    private void showHeaderMenu(View anchor) {
         android.widget.PopupMenu pm = new android.widget.PopupMenu(this, anchor);
-        pm.getMenu().add(0, 1, 0, "Theme");
-        pm.getMenu().add(0, 2, 1, "About");
+        pm.getMenu().add(0, 1, 0, R.string.copy_all_log);
+        pm.getMenu().add(0, 2, 1, R.string.paste);
+        pm.getMenu().add(0, 3, 2, R.string.send_enter);
+        pm.getMenu().add(0, 4, 3, R.string.clear_log);
+        pm.getMenu().add(0, 5, 4, R.string.theme);
+        pm.getMenu().add(0, 6, 5, R.string.about);
         pm.setOnMenuItemClickListener(item -> {
-            if (item.getItemId() == 2) showAbout(); else showThemePicker();
+            switch (item.getItemId()) {
+                case 1: copyAllLog(); break;
+                case 2: pasteFromClipboard(); break;
+                case 3: sendEnter(); break;
+                case 4: clearTerminal(); break;
+                case 5: showThemePicker(); break;
+                case 6: showAbout(); break;
+                default: return false;
+            }
             return true;
         });
         pm.show();
@@ -1547,7 +1561,7 @@ public class MainActivity extends Activity {
 
         final TextView tv = new TextView(this);
         tv.setTypeface(monoTypeface());
-        tv.setTextSize(11);
+        tv.setTextSize(12);
         tv.setTextColor(Palette.TEXT);
         tv.setText(renderAbout(AboutInfo.rows(collectAboutData(distroFinal))));
 
@@ -1654,15 +1668,15 @@ public class MainActivity extends Activity {
             switch (r.kind) {
                 case TITLE:
                     sb.append(r.value);
-                    styleSpan(sb, start, sb.length(), CYAN_COLOR, 14, true);
+                    styleSpan(sb, start, sb.length(), CYAN_COLOR, 15, true);
                     break;
                 case SUBTITLE:
                     sb.append(r.value);
-                    styleSpan(sb, start, sb.length(), dim, 10, false);
+                    styleSpan(sb, start, sb.length(), dim, 11, false);
                     break;
                 case SECTION:
                     sb.append(r.value);
-                    styleSpan(sb, start, sb.length(), dim, 9, true);
+                    styleSpan(sb, start, sb.length(), dim, 10, true);
                     break;
                 case KV: {
                     sb.append("  ");
@@ -1670,10 +1684,10 @@ public class MainActivity extends Activity {
                     StringBuilder label = new StringBuilder(r.label);
                     while (label.length() < w) label.append(' ');
                     sb.append(label);
-                    styleSpan(sb, ls, sb.length(), CYAN_COLOR, 11, false);
+                    styleSpan(sb, ls, sb.length(), CYAN_COLOR, 12, false);
                     int vs = sb.length();
                     sb.append(r.value);
-                    styleSpan(sb, vs, sb.length(), Color.WHITE, 11, false);
+                    styleSpan(sb, vs, sb.length(), Color.WHITE, 12, false);
                     break;
                 }
                 default:
@@ -1701,9 +1715,9 @@ public class MainActivity extends Activity {
     private TextView dialogTitleView(String text) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTypeface(monoTypeface(), Typeface.BOLD);
-        t.setTextSize(14);
-        t.setTextColor(CYAN_COLOR);
+        t.setTypeface(uiTypeface(Typeface.BOLD));
+        t.setTextSize(16);
+        t.setTextColor(Palette.TEXT);
         t.setPadding(dp(24), dp(20), dp(24), dp(8));
         return t;
     }
@@ -1712,8 +1726,8 @@ public class MainActivity extends Activity {
     private TextView dialogMessageView(String text) {
         TextView t = new TextView(this);
         t.setText(text);
-        t.setTypeface(monoTypeface());
-        t.setTextSize(12);
+        t.setTypeface(uiTypeface(Typeface.NORMAL));
+        t.setTextSize(14);
         t.setTextColor(Palette.TEXT);
         t.setPadding(dp(24), dp(8), dp(24), dp(8));
         return t;
@@ -1722,7 +1736,7 @@ public class MainActivity extends Activity {
     private void showThemePicker() {
         new android.app.AlertDialog.Builder(this,
                 android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Theme")
+                .setTitle(R.string.theme)
                 .setSingleChoiceItems(THEME_NAMES, themeIdx, (d, which) -> {
                     getSharedPreferences("paynux_ui", MODE_PRIVATE).edit()
                             .putInt("theme", which).apply();
@@ -1736,28 +1750,29 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Ikon 44dp untuk header. */
+    /** Target sentuh 44dp untuk aksi header. */
     private LinearLayout.LayoutParams chipLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(34), dp(34));
-        lp.setMargins(dp(5), 0, 0, 0);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(44), dp(44));
+        lp.setMargins(dp(4), 0, 0, 0);
         return lp;
     }
 
-    /** Chip aksi bulat di header (bubble + ikon berwarna). */
+    /** Chip aksi header: rounded rectangle netral + ikon berwarna. */
     private android.widget.ImageView headerChip(int res, int fill, int tint,
                                                 String desc, View.OnClickListener click) {
         android.widget.ImageView iv = new android.widget.ImageView(this);
         iv.setImageResource(res);
         iv.setColorFilter(tint);
         iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-        iv.setPadding(dp(8), dp(8), dp(8), dp(8));
+        iv.setPadding(dp(10), dp(10), dp(10), dp(10));
         iv.setContentDescription(desc);
         android.graphics.drawable.GradientDrawable n = new android.graphics.drawable.GradientDrawable();
-        n.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         n.setColor(fill);
+        n.setCornerRadius(dp(12));
+        n.setStroke(dp(1), Palette.LINE);
         android.graphics.drawable.GradientDrawable pr = new android.graphics.drawable.GradientDrawable();
-        pr.setShape(android.graphics.drawable.GradientDrawable.OVAL);
         pr.setColor(Palette.KEY_PRESSED);
+        pr.setCornerRadius(dp(12));
         pr.setStroke(dp(1), Palette.ORANGE);
         android.graphics.drawable.StateListDrawable sl = new android.graphics.drawable.StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_pressed}, pr);
@@ -1769,50 +1784,102 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * Strip penanda sesi: satu garis slim per sesi (lebar sama). Sesi aktif =
-     * garis merah-oranye yang lebih tebal. Ketuk garis = pindah sesi, tahan = rename.
-     * "+" kecil = sesi baru; tutup sesi ada di sidebar.
+     * Tab sesi berlabel: titik status, nama sesi, dan tombol tutup.
+     * Ketuk tab = pindah sesi, tahan tab = ganti nama, "+" = sesi baru.
      */
     private void refreshTabs() {
         if (tabsBox == null) return;
         tabsBox.removeAllViews();
+
+        if (sessions.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.no_sessions);
+            empty.setTextColor(Palette.DIM);
+            empty.setTextSize(13);
+            empty.setTypeface(uiTypeface(Typeface.NORMAL));
+            empty.setGravity(Gravity.CENTER_VERTICAL);
+            empty.setPadding(dp(12), 0, dp(12), 0);
+            tabsBox.addView(empty, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+        }
+
         for (final Sess sc : sessions) {
             final boolean act = sc == active;
-            android.widget.FrameLayout cell = new android.widget.FrameLayout(this);
-            View line = new View(this);
-            android.graphics.drawable.GradientDrawable g;
-            if (act) {
-                g = new android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-                        new int[]{Palette.RED_FILL, Palette.ORANGE});
-            } else {
-                g = new android.graphics.drawable.GradientDrawable();
-                g.setColor(Palette.SEG);
-            }
-            g.setCornerRadius(dp(2));
-            line.setBackground(g);
-            cell.addView(line, new android.widget.FrameLayout.LayoutParams(
-                    android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
-                    dp(act ? 3 : 2), Gravity.CENTER_VERTICAL));
-            cell.setOnClickListener(v -> { if (sessions.contains(sc)) activate(sc); });
-            cell.setOnLongClickListener(v -> { showRenameSession(sc); return true; });
+            LinearLayout tab = new LinearLayout(this);
+            tab.setOrientation(LinearLayout.HORIZONTAL);
+            tab.setGravity(Gravity.CENTER_VERTICAL);
+            tab.setPadding(dp(12), 0, dp(4), 0);
+            tab.setContentDescription(sessionTitle(sc));
+
+            android.graphics.drawable.GradientDrawable bg =
+                    new android.graphics.drawable.GradientDrawable();
+            bg.setColor(act ? Palette.ACCENT_SOFT : Palette.ROW);
+            bg.setCornerRadius(dp(12));
+            bg.setStroke(dp(1), act ? Palette.ORANGE : Palette.LINE);
+            tab.setBackground(bg);
+            tab.setOnClickListener(v -> { if (sessions.contains(sc)) activate(sc); });
+            tab.setOnLongClickListener(v -> { showRenameSession(sc); return true; });
+
+            View dot = new View(this);
+            android.graphics.drawable.GradientDrawable dotBg =
+                    new android.graphics.drawable.GradientDrawable();
+            dotBg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            dotBg.setColor(sc.exited ? Palette.RED
+                    : (sc.ready ? Palette.GREEN : Palette.AMBER));
+            dot.setBackground(dotBg);
+            LinearLayout.LayoutParams dotLp = new LinearLayout.LayoutParams(dp(8), dp(8));
+            dotLp.rightMargin = dp(8);
+            tab.addView(dot, dotLp);
+
+            TextView label = new TextView(this);
+            label.setText(sessionTitle(sc));
+            label.setTextColor(act ? Palette.TEXT : Palette.TEXT2);
+            label.setTextSize(13);
+            label.setTypeface(uiTypeface(act ? Typeface.BOLD : Typeface.NORMAL));
+            label.setIncludeFontPadding(false);
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            label.setMaxWidth(dp(128));
+            tab.addView(label, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+
+            TextView close = new TextView(this);
+            close.setText("\u00D7");
+            close.setTextColor(act ? Palette.ORANGE : Palette.DIM);
+            close.setTextSize(18);
+            close.setTypeface(uiTypeface(Typeface.NORMAL));
+            close.setGravity(Gravity.CENTER);
+            close.setIncludeFontPadding(false);
+            close.setContentDescription(getString(
+                    R.string.close_session_named, sessionTitle(sc)));
+            close.setOnClickListener(v -> confirmCloseSession(sc));
+            LinearLayout.LayoutParams closeLp = new LinearLayout.LayoutParams(dp(32), dp(40));
+            closeLp.leftMargin = dp(4);
+            tab.addView(close, closeLp);
+
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-            lp.setMargins(dp(3), 0, dp(3), 0);
-            tabsBox.addView(cell, lp);
+                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
+            lp.setMargins(0, 0, dp(8), 0);
+            tabsBox.addView(tab, lp);
         }
-        // "+" kecil di ujung kanan = sesi baru
+
         TextView plus = new TextView(this);
         plus.setText("+");
-        plus.setTextSize(14);
+        plus.setTextSize(20);
         plus.setTextColor(Palette.ORANGE);
-        plus.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        plus.setTypeface(uiTypeface(Typeface.BOLD));
         plus.setIncludeFontPadding(false);
         plus.setGravity(Gravity.CENTER);
-        plus.setContentDescription("New session");
+        plus.setContentDescription(getString(R.string.new_session));
+        android.graphics.drawable.GradientDrawable plusBg =
+                new android.graphics.drawable.GradientDrawable();
+        plusBg.setColor(Palette.ROW);
+        plusBg.setCornerRadius(dp(12));
+        plusBg.setStroke(dp(1), Palette.LINE);
+        plus.setBackground(plusBg);
         plus.setOnClickListener(v -> newSession());
-        tabsBox.addView(plus, new LinearLayout.LayoutParams(
-                dp(30), LinearLayout.LayoutParams.MATCH_PARENT));
+        tabsBox.addView(plus, new LinearLayout.LayoutParams(dp(40), dp(40)));
     }
 
     private android.widget.ImageView headerIcon(int resId) {
@@ -1845,10 +1912,10 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable pbg =
                 new android.graphics.drawable.GradientDrawable();
         pbg.setColor(Palette.PANEL_IN);
-        pbg.setCornerRadius(dp(12));
-        pbg.setStroke(dp(1), Palette.EDGE);
+        pbg.setCornerRadius(dp(14));
+        pbg.setStroke(dp(1), Palette.LINE);
         panel.setBackground(pbg);
-        panel.setPadding(dp(3), dp(3), dp(3), dp(3));
+        panel.setPadding(dp(4), dp(4), dp(4), dp(4));
 
         final int[] downState = new int[2];   // [x awal, halaman awal]
         final android.widget.HorizontalScrollView[] hsRef =
@@ -1940,7 +2007,7 @@ public class MainActivity extends Activity {
             paintDots.run();
             hs.setOnScrollChangeListener((v, sx, sy, ox, oy) -> paintDots.run());
             panel.addView(dots, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(14)));
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(16)));
         }
         bar.addView(panel, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -2098,19 +2165,19 @@ public class MainActivity extends Activity {
         TextView nm = new TextView(this);
         SpannableString nmText = new SpannableString("PayNux");
         nmText.setSpan(new ForegroundColorSpan(Palette.TEXT), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        nmText.setSpan(new ForegroundColorSpan(ACCENT_RED), 3, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        nmText.setSpan(new ForegroundColorSpan(Palette.ORANGE), 3, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         nm.setText(nmText);
-        nm.setTextSize(18);
-        nm.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        nm.setTextSize(19);
+        nm.setTypeface(uiTypeface(Typeface.BOLD));
         nm.setIncludeFontPadding(false);
         names.addView(nm);
         TextView tg = new TextView(this);
         tg.setText("Linux On Your Pocket");
         tg.setTextColor(Palette.TEXT2);
-        tg.setTextSize(11);
+        tg.setTextSize(12);
         tg.setAllCaps(true);
         tg.setLetterSpacing(0.08f);
-        tg.setTypeface(monoTypeface());
+        tg.setTypeface(uiTypeface(Typeface.NORMAL));
         tg.setIncludeFontPadding(false);
         names.addView(tg);
         brand.addView(names);
@@ -2125,14 +2192,14 @@ public class MainActivity extends Activity {
         box.addView(drawerLine());
 
         // aksi lain (dipindah dari layar utama)
-        box.addView(drawerItem("+  New session", Palette.ORANGE, this::newSession));
-        box.addView(drawerItem("x  Close session", Palette.RED, () -> { if (active != null) confirmCloseSession(active); }));
-        box.addView(drawerItem("~  Reset terminal", Palette.TEXT, this::resetTerminal));
-        box.addView(drawerItem("#  Keep alive: " + keepLabel(keepMode())
-                + (KeepAliveService.isHeld() ? "  (locked)" : ""),
+        box.addView(drawerItem(getString(R.string.new_session), Palette.ORANGE, this::newSession));
+        box.addView(drawerItem(getString(R.string.close_session), Palette.RED, () -> { if (active != null) confirmCloseSession(active); }));
+        box.addView(drawerItem(getString(R.string.reset_terminal), Palette.TEXT, this::resetTerminal));
+        box.addView(drawerItem("Keep alive · " + keepLabel(keepMode())
+                + (KeepAliveService.isHeld() ? " (locked)" : ""),
                 KeepAliveService.isHeld() ? Palette.AMBER : Palette.TEXT, this::cycleKeepAlive));
 
-        LinearLayout notif = drawerItemRow("!  Notifications", Palette.TEXT,
+        LinearLayout notif = drawerItemRow(getString(R.string.notifications), Palette.TEXT,
                 this::showNotificationCenter);
         bellBadge = newBellBadge();
         notif.addView(bellBadge, new LinearLayout.LayoutParams(
@@ -2140,8 +2207,8 @@ public class MainActivity extends Activity {
         box.addView(notif);
         refreshBell();
 
-        box.addView(drawerItem("*  Theme", Palette.TEXT, this::showThemePicker));
-        box.addView(drawerItem("i  About", Palette.TEXT, this::showAbout));
+        box.addView(drawerItem(getString(R.string.theme), Palette.TEXT, this::showThemePicker));
+        box.addView(drawerItem(getString(R.string.about), Palette.TEXT, this::showAbout));
 
         drawer.addView(box, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
@@ -2156,13 +2223,13 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    /** Baris menu sidebar (tinggi 48dp): ketuk = tutup sidebar lalu jalankan aksi. */
+    /** Baris menu sidebar (tinggi 52dp): ketuk = tutup sidebar lalu jalankan aksi. */
     private LinearLayout drawerItemRow(String label, int color, final Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(dp(18), 0, dp(18), 0);
-        row.setMinimumHeight(dp(48));
+        row.setMinimumHeight(dp(52));
         android.graphics.drawable.StateListDrawable bg =
                 new android.graphics.drawable.StateListDrawable();
         bg.addState(new int[]{android.R.attr.state_pressed},
@@ -2171,15 +2238,15 @@ public class MainActivity extends Activity {
         row.setBackground(bg);
         TextView tv = new TextView(this);
         tv.setText(label);
-        tv.setTextSize(14);
+        tv.setTextSize(15);
         tv.setTextColor(color);
-        tv.setTypeface(monoTypeface());
+        tv.setTypeface(uiTypeface(Typeface.NORMAL));
         row.addView(tv, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setClickable(true);
         row.setOnClickListener(v -> { closeDrawer(); action.run(); });
         row.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(52)));
         return row;
     }
 
@@ -2191,7 +2258,7 @@ public class MainActivity extends Activity {
         TextView b = new TextView(this);
         b.setTextColor(Color.WHITE);
         b.setTextSize(10);
-        b.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        b.setTypeface(uiTypeface(Typeface.BOLD));
         b.setIncludeFontPadding(false);
         b.setGravity(Gravity.CENTER);
         b.setMinWidth(dp(18));
@@ -2367,7 +2434,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.MATCH_PARENT, 1f);
-        klp.setMargins(dp(3), dp(2), dp(3), dp(2));
+        klp.setMargins(dp(2), dp(2), dp(2), dp(2));
         row.addView(cell, klp);
     }
 
@@ -2454,7 +2521,8 @@ public class MainActivity extends Activity {
 
         sessBadgeView = new TextView(this);
         sessBadgeView.setText(String.valueOf(sessions.size()));
-        sessBadgeView.setTextSize(9);
+        sessBadgeView.setTextSize(10);
+        sessBadgeView.setTypeface(uiTypeface(Typeface.BOLD));
         sessBadgeView.setTextColor(Palette.BG);
         sessBadgeView.setGravity(Gravity.CENTER);
         sessBadgeView.setIncludeFontPadding(false);
@@ -2464,15 +2532,15 @@ public class MainActivity extends Activity {
         bg.setColor(CYAN_COLOR);
         sessBadgeView.setBackground(bg);
         cell.addView(sessBadgeView, new android.widget.FrameLayout.LayoutParams(
-                dp(14), dp(14), Gravity.END | Gravity.BOTTOM));
+                dp(16), dp(16), Gravity.END | Gravity.BOTTOM));
     }
 
-    /** Bubble tombol: sudut membulat + garis tipis; ditekan = oranye gelap; terkunci (CTRL/ALT) = amber. */
+    /** Bubble tombol: sudut membulat + garis tipis; ditekan/terkunci memakai aksen oranye. */
     private android.graphics.drawable.StateListDrawable keyBubble() {
         android.graphics.drawable.StateListDrawable sl =
                 new android.graphics.drawable.StateListDrawable();
         sl.addState(new int[]{android.R.attr.state_selected},
-                bubbleShape(Palette.AMBER, Palette.AMBER));
+                bubbleShape(Palette.ORANGE, Palette.ORANGE));
         sl.addState(new int[]{android.R.attr.state_pressed},
                 bubbleShape(Palette.KEY_PRESSED, Palette.ORANGE));
         sl.addState(new int[]{}, bubbleShape(Palette.KEY, Palette.LINE));
@@ -2483,7 +2551,7 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable g =
                 new android.graphics.drawable.GradientDrawable();
         g.setColor(fill);
-        g.setCornerRadius(dp(8));
+        g.setCornerRadius(dp(10));
         g.setStroke(dp(1), stroke);
         return g;
     }
@@ -2496,25 +2564,26 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Gaya CTRL/ALT: terkunci = isi amber + teks gelap, normal = bubble biasa. */
+    /** Gaya CTRL/ALT: terkunci = isi oranye + teks gelap, normal = bubble biasa. */
     private void setLatchStyle(Button b, boolean on, String label) {
         if (b == null) return;
         b.setSelected(on);
         b.setTextColor(on ? Palette.BG : keyTextColor(label));
-        b.setTypeface(Typeface.create(monoTypeface(), on ? Typeface.BOLD : Typeface.NORMAL));
+        b.setTypeface(uiTypeface(Typeface.BOLD));
     }
 
     private Button makeKey(String label, String seq) {
         Button btn = new Button(this);
         btn.setText(label);
-        btn.setTextSize(11);
+        btn.setTextSize(12);
+        btn.setTypeface(uiTypeface(Typeface.BOLD));
         btn.setTextColor(keyTextColor(label));
         btn.setAllCaps(false);
         btn.setIncludeFontPadding(false);
         btn.setMinHeight(0);
         btn.setMinWidth(0);
         btn.setSingleLine(true);
-        btn.setPadding(dp(2), dp(4), dp(2), dp(4));
+        btn.setPadding(dp(2), dp(6), dp(2), dp(6));
         btn.setFocusable(false); // jangan curi fokus dari kolom input
 
         // umpan balik sentuh: gelap saat ditekan
@@ -3321,10 +3390,10 @@ public class MainActivity extends Activity {
 
         // ---- header ----
         TextView title = new TextView(this);
-        title.setText("Sessions");
-        title.setTextColor(CYAN_COLOR);
-        title.setTextSize(14);
-        title.setTypeface(monoTypeface(), Typeface.BOLD);
+        title.setText(R.string.sessions);
+        title.setTextColor(Palette.TEXT);
+        title.setTextSize(16);
+        title.setTypeface(uiTypeface(Typeface.BOLD));
         title.setPadding(dp(16), dp(14), dp(16), dp(2));
         panel.addView(title);
 
@@ -3332,18 +3401,18 @@ public class MainActivity extends Activity {
         hint.setText(n + (n == 1 ? " session" : " sessions")
                 + "  \u00B7  tap to switch  \u00B7  hold to close");
         hint.setTextColor(FG_DIM);
-        hint.setTextSize(11);
-        hint.setTypeface(monoTypeface());
+        hint.setTextSize(12);
+        hint.setTypeface(uiTypeface(Typeface.NORMAL));
         hint.setPadding(dp(16), 0, dp(16), dp(10));
         panel.addView(hint);
 
         // ---- daftar sesi ----
         if (n == 0) {
             TextView empty = new TextView(this);
-            empty.setText("No sessions");
+            empty.setText(R.string.no_sessions);
             empty.setTextColor(FG_DIM);
-            empty.setTextSize(11);
-            empty.setTypeface(monoTypeface());
+            empty.setTextSize(13);
+            empty.setTypeface(uiTypeface(Typeface.NORMAL));
             empty.setPadding(dp(16), dp(14), dp(16), dp(18));
             panel.addView(empty);
         }
@@ -3356,12 +3425,12 @@ public class MainActivity extends Activity {
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(dp(16), dp(9), dp(16), dp(9));
+            row.setPadding(dp(16), dp(12), dp(16), dp(12));
 
             android.graphics.drawable.GradientDrawable rowBg =
                     new android.graphics.drawable.GradientDrawable();
             rowBg.setColor(act ? Palette.ROW_ACTIVE : BG_ROW);
-            rowBg.setCornerRadius(dp(2));
+            rowBg.setCornerRadius(dp(10));
             if (act) {
                 android.graphics.drawable.ColorDrawable bar =
                         new android.graphics.drawable.ColorDrawable(Palette.ORANGE);
@@ -3376,18 +3445,18 @@ public class MainActivity extends Activity {
             }
 
             TextView t1 = new TextView(this);
-            t1.setText((act ? "\u25B6 " : "  ") + sessionTitle(sc));
-            t1.setTextColor(act ? CYAN_COLOR : Palette.TEXT);
-            t1.setTextSize(12);
-            t1.setTypeface(monoTypeface(),
-                    act ? Typeface.BOLD : Typeface.NORMAL);
+            t1.setText(sessionTitle(sc));
+            t1.setTextColor(act ? Palette.TEXT : Palette.TEXT2);
+            t1.setTextSize(14);
+            t1.setTypeface(uiTypeface(act ? Typeface.BOLD : Typeface.NORMAL));
             row.addView(t1);
 
             TextView t2 = new TextView(this);
-            t2.setText(st + (pv.isEmpty() ? "" : "   " + pv));
+            t2.setText((act ? "active · " : "") + st
+                    + (pv.isEmpty() ? "" : " · " + pv));
             t2.setTextColor(FG_DIM);
-            t2.setTextSize(11);
-            t2.setTypeface(monoTypeface());
+            t2.setTextSize(12);
+            t2.setTypeface(uiTypeface(Typeface.NORMAL));
             t2.setSingleLine(true);
             t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
             row.addView(t2);
@@ -3437,14 +3506,14 @@ public class MainActivity extends Activity {
                                   final Runnable action) {
         android.widget.Button b = new android.widget.Button(this);
         b.setText(label);
-        b.setTextSize(11);
-        b.setTextColor(CYAN_COLOR);
+        b.setTextSize(13);
+        b.setTextColor(Palette.ORANGE);
         b.setAllCaps(false);
         b.setIncludeFontPadding(false);
         b.setMinHeight(0);
         b.setMinWidth(0);
-        b.setPadding(dp(10), dp(6), dp(10), dp(6));
-        b.setTypeface(monoTypeface());
+        b.setPadding(dp(10), dp(8), dp(10), dp(8));
+        b.setTypeface(uiTypeface(Typeface.BOLD));
         b.setFocusable(false);
         android.graphics.drawable.StateListDrawable bg =
                 new android.graphics.drawable.StateListDrawable();
@@ -3455,7 +3524,7 @@ public class MainActivity extends Activity {
         b.setBackground(bg);
         b.setStateListAnimator(null);
         b.setOnClickListener(v -> action.run());
-        row.addView(b, new LinearLayout.LayoutParams(0, dp(36), 1f));
+        row.addView(b, new LinearLayout.LayoutParams(0, dp(44), 1f));
     }
 
     // ============================================================
@@ -3982,8 +4051,8 @@ public class MainActivity extends Activity {
     private void showRenameSession(final Sess sc) {
         final android.widget.EditText input = new android.widget.EditText(this);
         input.setSingleLine(true);
-        input.setTypeface(monoTypeface());
-        input.setTextSize(12);
+        input.setTypeface(uiTypeface(Typeface.NORMAL));
+        input.setTextSize(14);
         input.setTextColor(Palette.TEXT);
         input.setHintTextColor(Palette.DIM);
         input.setHint("Session " + sc.id);
@@ -4438,6 +4507,11 @@ public class MainActivity extends Activity {
     private TextView setupTitleTv, setupSubTv, setupStageTv, setupPctTv, setupSizeTv, setupLogTv;
     private GradientBar setupBar;
     private ScrollView setupLogScroll;
+    private LinearLayout setupLogBox;
+    private View setupLogSep;
+    private View setupLogSpacer;
+    private TextView setupLogToggle;
+    private boolean setupLogVisible = true;
     private LinearLayout setupButtons;
     private View[] setupDots;
     private TextView[] setupLabels;
@@ -4572,28 +4646,45 @@ public class MainActivity extends Activity {
     private TextView setupButton(String label, int color, View.OnClickListener click) {
         TextView b = new TextView(this);
         b.setText(label);
-        b.setTextSize(13);
+        b.setTextSize(14);
         b.setTextColor(color);
-        b.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        b.setTypeface(uiTypeface(Typeface.BOLD));
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(12), dp(11), dp(12), dp(11));
-        b.setBackground(bubbleShape(Palette.KEY, color));
+        b.setPadding(dp(12), dp(12), dp(12), dp(12));
+        b.setBackground(bubbleShape(Palette.KEY, Palette.LINE));
         b.setClickable(true);
         b.setOnClickListener(click);
         return b;
     }
 
-    private View setupTitleDot(int color) {
-        View d = new View(this);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        g.setColor(color);
-        d.setBackground(g);
-        return d;
+    /** Tampilkan/sembunyikan log setup tanpa mengubah proses setup. */
+    private void setSetupLogVisible(boolean visible) {
+        setupLogVisible = visible;
+        if (setupLogScroll != null) {
+            setupLogScroll.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        if (setupLogSep != null) {
+            setupLogSep.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        if (setupLogToggle != null) {
+            setupLogToggle.setText(visible ? R.string.hide_log : R.string.show_log);
+        }
+        if (setupLogBox != null
+                && setupLogBox.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams lp =
+                    (LinearLayout.LayoutParams) setupLogBox.getLayoutParams();
+            lp.height = visible ? 0 : LinearLayout.LayoutParams.WRAP_CONTENT;
+            lp.weight = visible ? 1f : 0f;
+            setupLogBox.setLayoutParams(lp);
+        }
+        if (setupLogSpacer != null) {
+            setupLogSpacer.setVisibility(visible ? View.GONE : View.VISIBLE);
+        }
     }
 
     private void showSetupOverlay() {
         if (setupOverlay != null) return;
+        setupLogVisible = true;
         android.view.ViewGroup content = (android.view.ViewGroup) findViewById(android.R.id.content);
         if (content == null) return;
 
@@ -4618,15 +4709,15 @@ public class MainActivity extends Activity {
         TextView nm = new TextView(this);
         SpannableString nmText = new SpannableString("PayNux");
         nmText.setSpan(new ForegroundColorSpan(Palette.TEXT), 0, 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        nmText.setSpan(new ForegroundColorSpan(ACCENT_RED), 3, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        nmText.setSpan(new ForegroundColorSpan(Palette.ORANGE), 3, 6, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         nm.setText(nmText);
-        nm.setTextSize(20);
-        nm.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        nm.setTextSize(21);
+        nm.setTypeface(uiTypeface(Typeface.BOLD));
         nm.setIncludeFontPadding(false);
         names.addView(nm);
         setupTitleTv = new TextView(this);
-        setupTitleTv.setTextSize(13);
-        setupTitleTv.setTypeface(monoTypeface());
+        setupTitleTv.setTextSize(14);
+        setupTitleTv.setTypeface(uiTypeface(Typeface.NORMAL));
         setupTitleTv.setIncludeFontPadding(false);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -4636,9 +4727,9 @@ public class MainActivity extends Activity {
         col.addView(brand);
 
         setupSubTv = new TextView(this);
-        setupSubTv.setTextSize(12);
-        setupSubTv.setTextColor(Palette.DIM);
-        setupSubTv.setTypeface(monoTypeface());
+        setupSubTv.setTextSize(13);
+        setupSubTv.setTextColor(Palette.TEXT2);
+        setupSubTv.setTypeface(uiTypeface(Typeface.NORMAL));
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         slp.topMargin = dp(12);
@@ -4658,8 +4749,8 @@ public class MainActivity extends Activity {
             item.addView(dot, new LinearLayout.LayoutParams(dp(10), dp(10)));
             TextView lb = new TextView(this);
             lb.setText(SETUP_STEPS[i]);
-            lb.setTextSize(10);
-            lb.setTypeface(monoTypeface());
+            lb.setTextSize(11);
+            lb.setTypeface(uiTypeface(Typeface.NORMAL));
             lb.setGravity(Gravity.CENTER);
             lb.setIncludeFontPadding(false);
             setupLabels[i] = lb;
@@ -4680,74 +4771,81 @@ public class MainActivity extends Activity {
         stageRow.setOrientation(LinearLayout.HORIZONTAL);
         stageRow.setGravity(Gravity.CENTER_VERTICAL);
         setupStageTv = new TextView(this);
-        setupStageTv.setTextSize(14);
+        setupStageTv.setTextSize(16);
         setupStageTv.setTextColor(Palette.TEXT);
-        setupStageTv.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        setupStageTv.setTypeface(uiTypeface(Typeface.BOLD));
         setupStageTv.setSingleLine(true);
         setupStageTv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         stageRow.addView(setupStageTv, new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         setupPctTv = new TextView(this);
-        setupPctTv.setTextSize(14);
+        setupPctTv.setTextSize(16);
         setupPctTv.setTextColor(Palette.ORANGE);
-        setupPctTv.setTypeface(Typeface.create(monoTypeface(), Typeface.BOLD));
+        setupPctTv.setTypeface(uiTypeface(Typeface.BOLD));
         stageRow.addView(setupPctTv);
         LinearLayout.LayoutParams srlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         srlp.topMargin = dp(16);
         col.addView(stageRow, srlp);
 
-        // bar progres (merah -> oranye)
+        // bar progres oranye
         setupBar = new GradientBar(this);
         LinearLayout.LayoutParams blp3 = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(6));
-        blp3.topMargin = dp(8);
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(8));
+        blp3.topMargin = dp(10);
         col.addView(setupBar, blp3);
 
         setupSizeTv = new TextView(this);
-        setupSizeTv.setTextSize(11);
+        setupSizeTv.setTextSize(12);
         setupSizeTv.setTextColor(Palette.DIM);
-        setupSizeTv.setTypeface(monoTypeface());
+        setupSizeTv.setTypeface(uiTypeface(Typeface.NORMAL));
         setupSizeTv.setSingleLine(true);
         LinearLayout.LayoutParams szlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         szlp.topMargin = dp(6);
         col.addView(setupSizeTv, szlp);
 
-        // mini terminal
+        // Log setup dapat disembunyikan agar progres menjadi fokus.
         LinearLayout box = new LinearLayout(this);
+        setupLogBox = box;
         box.setOrientation(LinearLayout.VERTICAL);
         android.graphics.drawable.GradientDrawable boxBg = new android.graphics.drawable.GradientDrawable();
         boxBg.setColor(Palette.PANEL_IN);
         boxBg.setCornerRadius(dp(12));
-        boxBg.setStroke(dp(1), Palette.EDGE);
+        boxBg.setStroke(dp(1), Palette.LINE);
         box.setBackground(boxBg);
         LinearLayout barRow = new LinearLayout(this);
         barRow.setOrientation(LinearLayout.HORIZONTAL);
         barRow.setGravity(Gravity.CENTER_VERTICAL);
         barRow.setPadding(dp(12), dp(8), dp(12), dp(8));
-        int[] dotColors = {Palette.RED_FILL, Palette.AMBER, Palette.GREEN};
-        for (int dc : dotColors) {
-            LinearLayout.LayoutParams dlp2 = new LinearLayout.LayoutParams(dp(8), dp(8));
-            dlp2.rightMargin = dp(6);
-            barRow.addView(setupTitleDot(dc), dlp2);
-        }
         TextView bt = new TextView(this);
-        bt.setText("setup.log");
-        bt.setTextSize(11);
-        bt.setTextColor(Palette.DIM);
-        bt.setTypeface(monoTypeface());
-        bt.setPadding(dp(4), 0, 0, 0);
-        barRow.addView(bt);
+        bt.setText(R.string.setup_log);
+        bt.setTextSize(13);
+        bt.setTextColor(Palette.TEXT2);
+        bt.setTypeface(uiTypeface(Typeface.BOLD));
+        barRow.addView(bt, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        setupLogToggle = new TextView(this);
+        setupLogToggle.setText(R.string.hide_log);
+        setupLogToggle.setTextSize(13);
+        setupLogToggle.setTextColor(Palette.ORANGE);
+        setupLogToggle.setTypeface(uiTypeface(Typeface.BOLD));
+        setupLogToggle.setGravity(Gravity.CENTER);
+        setupLogToggle.setPadding(dp(12), dp(6), dp(4), dp(6));
+        setupLogToggle.setOnClickListener(v -> setSetupLogVisible(!setupLogVisible));
+        barRow.addView(setupLogToggle);
         box.addView(barRow);
+
         View sep = new View(this);
+        setupLogSep = sep;
         sep.setBackgroundColor(Palette.LINE);
         box.addView(sep, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1));
         setupLogScroll = new ScrollView(this);
         setupLogScroll.setVerticalScrollBarEnabled(false);
         setupLogScroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         setupLogTv = new TextView(this);
-        setupLogTv.setTextSize(11);
+        setupLogTv.setTextSize(12);
         setupLogTv.setTextColor(Palette.TEXT2);
         setupLogTv.setTypeface(monoTypeface());
         setupLogTv.setIncludeFontPadding(false);
@@ -4761,6 +4859,11 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
         bxlp.topMargin = dp(14);
         col.addView(box, bxlp);
+
+        setupLogSpacer = new View(this);
+        setupLogSpacer.setVisibility(View.GONE);
+        col.addView(setupLogSpacer, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
         // tombol (hanya saat gagal)
         setupButtons = new LinearLayout(this);
@@ -4831,7 +4934,7 @@ public class MainActivity extends Activity {
         }
 
         setupTitleTv.setText(failed ? "Setup failed" : "Setting up Ubuntu 24.04");
-        setupTitleTv.setTextColor(failed ? Palette.RED : Palette.ORANGE);
+        setupTitleTv.setTextColor(failed ? Palette.RED : Palette.TEXT2);
         setupSubTv.setText(failed
                 ? "Check the log below, then open the terminal."
                 : "First run only. This can take a few minutes.");
@@ -4861,6 +4964,7 @@ public class MainActivity extends Activity {
         setupPctTv.setText(pct);
         setupSizeTv.setText(size);
         setupButtons.setVisibility(failed ? View.VISIBLE : View.GONE);
+        if (failed && !setupLogVisible) setSetupLogVisible(true);
 
         SpannableStringBuilder sb = new SpannableStringBuilder();
         synchronized (setupLines) {

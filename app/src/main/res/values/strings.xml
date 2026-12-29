@@ -1,3 +1,26 @@
 <resources>
     <string name="app_name">PayNux</string>
+    <string name="app_subtitle">Ubuntu 24.04 · PRoot</string>
+
+    <string name="menu">Menu</string>
+    <string name="more_actions">More actions</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="copy_all_log">Copy all log</string>
+    <string name="paste">Paste</string>
+    <string name="send_enter">Send Enter</string>
+    <string name="clear_log">Clear log</string>
+    <string name="theme">Theme</string>
+    <string name="about">About</string>
+
+    <string name="sessions">Sessions</string>
+    <string name="no_sessions">No sessions</string>
+    <string name="new_session">New session</string>
+    <string name="close_session">Close session</string>
+    <string name="close_session_named">Close %1$s</string>
+    <string name="reset_terminal">Reset terminal</string>
+    <string name="notifications">Notifications</string>
+
+    <string name="setup_log">Setup log</string>
+    <string name="show_log">Show</string>
+    <string name="hide_log">Hide</string>
 </resources>
